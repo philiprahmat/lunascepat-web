@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="LunasCepat — Simulator strategi pelunasan cicilan Snowball, Avalanche, dan Prioritas Kustom tanpa login dan tanpa backend.">
+  <title>LunasCepat — Simulator Pelunasan Cicilan</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="app-header">
+    <div class="container header-inner">
+      <div class="brand">
+        <span class="brand-badge" aria-hidden="true">LC</span>
+        <div>
+          <h1>LunasCepat</h1>
+          <p class="subtitle">Simulasi Pelunasan Cicilan: Snowball, Avalanche &amp; Kustom</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button type="button" id="btn-load-sample" class="btn btn-secondary btn-sm">Muat Contoh</button>
+        <button type="button" id="btn-reset-all" class="btn btn-danger-outline btn-sm">Reset Semua Data</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <section class="summary-strip" aria-label="Ringkasan Kewajiban">
+      <div class="stat-pill">
+        <span class="stat-label">Total Sisa Tagihan</span>
+        <strong id="stat-total-debt" class="stat-value">Rp 0</strong>
+      </div>
+      <div class="stat-pill">
+        <span class="stat-label">Total Cicilan Minimum/Bln</span>
+        <strong id="stat-total-min" class="stat-value">Rp 0</strong>
+      </div>
+      <div class="stat-pill">
+        <span class="stat-label">Jumlah Kewajiban</span>
+        <strong id="stat-debt-count" class="stat-value">0 item</strong>
+      </div>
+    </section>
+
+    <div class="layout-grid">
+      <div class="left-column">
+        <section class="card" aria-labelledby="form-heading">
+          <div class="card-header">
+            <h2 id="form-heading">Tambah Kewajiban / Cicilan</h2>
+          </div>
+          <form id="debt-form" novalidate>
+            <input type="hidden" id="debt-id" value="">
+
+            <div class="form-group">
+              <label for="debt-name">Nama Kewajiban <span class="required">*</span></label>
+              <input
+                type="text"
+                id="debt-name"
+                name="name"
+                placeholder="Contoh: Kartu Kredit BCA / PayLater"
+                maxlength="80"
+                required
+              >
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="debt-balance">Sisa Tagihan (Rp) <span class="required">*</span></label>
+                <input
+                  type="number"
+                  id="debt-balance"
+                  name="balance"
+                  placeholder="Contoh: 5000000"
+                  min="1"
+                  step="1000"
+                  inputmode="numeric"
+                  required
+                >
+              </div>
+
+              <div class="form-group">
+                <label for="debt-min-payment">Cicilan Minimum / Bulan (Rp) <span class="required">*</span></label>
+                <input
+                  type="number"
+                  id="debt-min-payment"
+                  name="minPayment"
+                  placeholder="Contoh: 350000"
+                  min="1"
+                  step="1000"
+                  inputmode="numeric"
+                  required
+                >
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="debt-interest">
+                Bunga / Biaya per Tahun (% APR)
+                <span class="optional">(opsional, default 0)</span>
+              </label>
+              <input
+                type="number"
+                id="debt-interest"
+                name="interest"
+                placeholder="Contoh: 18 atau 0"
+                min="0"
+                max="500"
+                step="0.1"
+                inputmode="decimal"
+                value="0"
+              >
+              <p class="field-hint">Satuan % per tahun (APR); simulasi menghitung bunga bulanan sebesar APR &divide; 12.</p>
+            </div>
+
+            <p id="form-error" class="form-error" role="alert" hidden></p>
+
+            <div class="form-actions">
+              <button type="submit" id="btn-submit-debt" class="btn btn-primary">Tambah Kewajiban</button>
+              <button type="button" id="btn-cancel-edit" class="btn btn-secondary" hidden>Batal Edit</button>
+            </div>
+          </form>
+        </section>
+
+        <section class="card" aria-labelledby="list-heading">
+          <div class="card-header">
+            <div>
+              <h2 id="list-heading">Daftar Kewajiban</h2>
+              <p class="helper-text helper-compact">Gunakan tombol Naik/Turun untuk mengatur urutan Prioritas Kustom.</p>
+            </div>
+            <span id="list-badge" class="badge">0</span>
+          </div>
+          <div id="debt-list-empty" class="empty-state">
+            <p>Belum ada data kewajiban. Tambahkan melalui form di atas atau klik <strong>Muat Contoh</strong> untuk mencoba.</p>
+          </div>
+          <ul id="debt-list" class="debt-list" aria-live="polite"></ul>
+        </section>
+      </div>
+
+      <div class="right-column">
+        <section class="card extra-payment-card" aria-labelledby="extra-heading">
+          <div class="card-header">
+            <h2 id="extra-heading">Pengaturan Bayar Ekstra &amp; Skenario</h2>
+          </div>
+          <p class="helper-text">
+            Atur dana tambahan bulanan serta bonus sekali waktu (<em>lump sum</em>) untuk mempercepat pelunasan.
+          </p>
+
+          <div class="extra-controls">
+            <div class="form-group">
+              <label for="extra-amount-input">Dana Tambahan per Bulan (Rp)</label>
+              <input
+                type="number"
+                id="extra-amount-input"
+                min="0"
+                step="50000"
+                inputmode="numeric"
+                value="0"
+              >
+            </div>
+
+            <div class="slider-wrap">
+              <input
+                type="range"
+                id="extra-amount-slider"
+                min="0"
+                max="10000000"
+                step="50000"
+                value="0"
+                aria-label="Slider Dana Tambahan per Bulan"
+              >
+              <div class="slider-labels">
+                <span>Rp 0</span>
+                <span>Rp 5 jt</span>
+                <span>Rp 10 jt</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="lump-sum-box">
+            <h3 class="sub-section-title">Dana Tambahan Sekali Waktu (Bonus / THR)</h3>
+            <div class="form-row">
+              <div class="form-group">
+                <label for="lump-sum-amount">Nominal Sekali Waktu (Rp)</label>
+                <input
+                  type="number"
+                  id="lump-sum-amount"
+                  min="0"
+                  step="100000"
+                  inputmode="numeric"
+                  value="0"
+                  placeholder="Contoh: 2000000"
+                >
+              </div>
+              <div class="form-group">
+                <label for="lump-sum-month">Dibayarkan pada Bulan ke-</label>
+                <select id="lump-sum-month">
+                  <option value="1">Bulan ke-1</option>
+                  <option value="3">Bulan ke-3</option>
+                  <option value="6">Bulan ke-6</option>
+                  <option value="12">Bulan ke-12</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="budget-total-bar">
+            <span>Total Anggaran Cicilan / Bulan:</span>
+            <strong id="total-monthly-budget">Rp 0</strong>
+          </div>
+        </section>
+
+        <section class="card estimator-card" aria-labelledby="estimator-heading">
+          <div class="card-header">
+            <div>
+              <h2 id="estimator-heading">Target Waktu Lunas (Reverse Estimator)</h2>
+              <p class="helper-text helper-compact">Hitung estimasi dana ekstra bulanan agar lunas sesuai target waktu Anda.</p>
+            </div>
+          </div>
+
+          <div class="estimator-controls">
+            <div class="target-presets" role="group" aria-label="Pilihan cepat target bulan">
+              <button type="button" class="btn btn-secondary btn-sm target-preset-btn" data-months="6">6 Bln</button>
+              <button type="button" class="btn btn-secondary btn-sm target-preset-btn" data-months="12">12 Bln</button>
+              <button type="button" class="btn btn-secondary btn-sm target-preset-btn" data-months="24">24 Bln</button>
+              <button type="button" class="btn btn-secondary btn-sm target-preset-btn" data-months="36">36 Bln</button>
+            </div>
+
+            <div class="estimator-input-row">
+              <div class="form-group">
+                <label for="target-months-input">Target Durasi (Bulan)</label>
+                <input
+                  type="number"
+                  id="target-months-input"
+                  min="1"
+                  max="600"
+                  step="1"
+                  inputmode="numeric"
+                  value="12"
+                >
+              </div>
+              <div class="form-group">
+                <label for="target-strategy-select">Basis Strategi</label>
+                <select id="target-strategy-select">
+                  <option value="avalanche">Avalanche (Bunga Tertinggi)</option>
+                  <option value="snowball">Snowball (Tagihan Terkecil)</option>
+                  <option value="custom">Kustom (Urutan Manual)</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div id="estimator-result" class="estimator-result" aria-live="polite">
+            <p class="helper-text">Tambahkan minimal 1 kewajiban untuk menghitung estimasi target.</p>
+          </div>
+        </section>
+
+        <section class="card comparison-section" aria-labelledby="comparison-heading">
+          <div class="card-header comparison-header">
+            <div>
+              <h2 id="comparison-heading">Perbandingan Strategi Pelunasan</h2>
+              <p class="helper-text">Bandingkan hasil Snowball, Avalanche, dan Urutan Kustom Anda.</p>
+            </div>
+            <div class="share-actions">
+              <button type="button" id="btn-copy-summary" class="btn btn-secondary btn-sm">Salin Ringkasan</button>
+              <button type="button" id="btn-copy-link" class="btn btn-secondary btn-sm">Salin Link</button>
+              <button type="button" id="btn-copy-json" class="btn btn-secondary btn-sm">Salin JSON</button>
+              <button type="button" id="btn-toggle-import" class="btn btn-secondary btn-sm" aria-expanded="false" aria-controls="json-import-panel">Impor JSON</button>
+            </div>
+          </div>
+
+          <div id="json-import-panel" class="import-panel" hidden>
+            <label for="json-import-input">Tempel Data JSON Cadangan</label>
+            <textarea
+              id="json-import-input"
+              rows="4"
+              placeholder='{"debts":[...],"extraMonthly":500000}'
+            ></textarea>
+            <div class="form-actions">
+              <button type="button" id="btn-apply-json" class="btn btn-primary btn-sm">Terapkan JSON</button>
+              <button type="button" id="btn-close-import" class="btn btn-secondary btn-sm">Tutup</button>
+            </div>
+          </div>
+
+          <div id="share-feedback" class="feedback-banner" role="status" aria-live="polite" hidden></div>
+          <div id="simulation-warning" class="warning-banner" role="alert" hidden></div>
+
+          <div id="comparison-empty" class="empty-state">
+            <p>Masukkan minimal 1 kewajiban untuk melihat simulasi perbandingan metode <strong>Snowball</strong>, <strong>Avalanche</strong>, dan <strong>Kustom</strong>.</p>
+          </div>
+
+          <div id="comparison-results" hidden>
+            <div id="difference-summary" class="difference-box"></div>
+
+            <div class="comparison-grid">
+              <article class="strategy-card strategy-snowball" aria-labelledby="snowball-title">
+                <div class="strategy-head">
+                  <div>
+                    <span class="strategy-tag">Tagihan Terkecil</span>
+                    <h3 id="snowball-title">Metode Snowball</h3>
+                  </div>
+                  <span id="snowball-badge" class="winner-badge" hidden>Optimal</span>
+                </div>
+
+                <dl class="metrics-list">
+                  <div class="metric-item">
+                    <dt>Estimasi Waktu Lunas</dt>
+                    <dd id="snowball-duration">-</dd>
+                  </div>
+                  <div class="metric-item">
+                    <dt>Perkiraan Total Bunga</dt>
+                    <dd id="snowball-interest">-</dd>
+                  </div>
+                  <div class="metric-item">
+                    <dt>Total Dana Keluar</dt>
+                    <dd id="snowball-total-paid">-</dd>
+                  </div>
+                </dl>
+
+                <div class="priority-block">
+                  <h4>Urutan Prioritas Pelunasan</h4>
+                  <ol id="snowball-order" class="priority-list"></ol>
+                </div>
+              </article>
+
+              <article class="strategy-card strategy-avalanche" aria-labelledby="avalanche-title">
+                <div class="strategy-head">
+                  <div>
+                    <span class="strategy-tag">Bunga Tertinggi</span>
+                    <h3 id="avalanche-title">Metode Avalanche</h3>
+                  </div>
+                  <span id="avalanche-badge" class="winner-badge" hidden>Optimal</span>
+                </div>
+
+                <dl class="metrics-list">
+                  <div class="metric-item">
+                    <dt>Estimasi Waktu Lunas</dt>
+                    <dd id="avalanche-duration">-</dd>
+                  </div>
+                  <div class="metric-item">
+                    <dt>Perkiraan Total Bunga</dt>
+                    <dd id="avalanche-interest">-</dd>
+                  </div>
+                  <div class="metric-item">
+                    <dt>Total Dana Keluar</dt>
+                    <dd id="avalanche-total-paid">-</dd>
+                  </div>
+                </dl>
+
+                <div class="priority-block">
+                  <h4>Urutan Prioritas Pelunasan</h4>
+                  <ol id="avalanche-order" class="priority-list"></ol>
+                </div>
+              </article>
+
+              <article class="strategy-card strategy-custom" aria-labelledby="custom-title">
+                <div class="strategy-head">
+                  <div>
+                    <span class="strategy-tag">Urutan Manual</span>
+                    <h3 id="custom-title">Metode Kustom</h3>
+                  </div>
+                  <span id="custom-badge" class="winner-badge" hidden>Optimal</span>
+                </div>
+
+                <dl class="metrics-list">
+                  <div class="metric-item">
+                    <dt>Estimasi Waktu Lunas</dt>
+                    <dd id="custom-duration">-</dd>
+                  </div>
+                  <div class="metric-item">
+                    <dt>Perkiraan Total Bunga</dt>
+                    <dd id="custom-interest">-</dd>
+                  </div>
+                  <div class="metric-item">
+                    <dt>Total Dana Keluar</dt>
+                    <dd id="custom-total-paid">-</dd>
+                  </div>
+                </dl>
+
+                <div class="priority-block">
+                  <h4>Urutan Prioritas Pelunasan</h4>
+                  <ol id="custom-order" class="priority-list"></ol>
+                </div>
+              </article>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <footer class="app-footer">
+    <div class="container">
+      <p>LunasCepat berjalan 100% di browser Anda (tanpa server &amp; tanpa pelacakan). Hasil simulasi bersifat estimasi edukatif.</p>
+    </div>
+  </footer>
+
+  <script src="script.js"></script>
+</body>
+</html>
